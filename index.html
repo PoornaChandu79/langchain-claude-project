@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LangChain Router Chain</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f5f5;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .container { width: 100%; max-width: 680px; }
+
+  /* ── Header ── */
+  .header { margin-bottom: 1.5rem; text-align: center; }
+
+  .top-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #1e1e2e; border: 1px solid #3a3a5c;
+    border-radius: 20px; padding: 6px 16px;
+    font-size: 13px; font-weight: 500; color: #a78bfa;
+    margin-bottom: 1rem;
+  }
+  .top-badge::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%;
+    background: #6366f1; flex-shrink: 0;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .header h1 {
+    font-size: 32px; font-weight: 700; color: #111;
+    line-height: 1.2; margin-bottom: .5rem;
+  }
+  .header p { font-size: 14px; color: #888; line-height: 1.6; }
+  .header code { font-size: 13px; background: #eef2ff; color: #4338ca; padding: 1px 6px; border-radius: 4px; }
+
+  /* ── Flow diagram ── */
+  .flow {
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 6px; margin: 1.5rem 0 2rem;
+  }
+  .flow-node {
+    background: #1e1e2e; border: 1px solid #3a3a5c;
+    border-radius: 10px; padding: .45rem 1rem;
+    font-size: 13px; font-weight: 500; color: #e0e0f0;
+    white-space: nowrap;
+  }
+  .flow-node.accent {
+    background: #2a2a45; border-color: #6366f1; color: #a78bfa;
+  }
+  .flow-arrow { color: #888; font-size: 16px; }
+  .flow-branches { display: flex; flex-direction: column; gap: 5px; }
+  .flow-branch {
+    border-radius: 8px; padding: .35rem .85rem;
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+    border: 1px solid;
+  }
+  .branch-support { background: #1a1200; border-color: rgba(245,158,11,.5); color: #f59e0b; }
+  .branch-sales   { background: #001a0a; border-color: rgba(16,185,129,.5);  color: #10b981; }
+  .branch-tech    { background: #0f0f25; border-color: rgba(99,102,241,.5);  color: #818cf8; }
+
+  /* ── Card ── */
+  .card {
+    background: #fff;
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .label {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: #999; margin-bottom: .6rem;
+  }
+
+  /* ── Presets ── */
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+  .chip {
+    font-size: 12px; padding: 4px 10px; border-radius: 20px;
+    border: 1px solid #e5e5e5; background: #fafafa;
+    color: #555; cursor: pointer; transition: all .15s;
+  }
+  .chip:hover { background: #f0f0f0; border-color: #ccc; }
+
+  /* ── Textarea ── */
+  textarea {
+    width: 100%; border: 1px solid #e5e5e5; border-radius: 8px;
+    padding: .75rem; font-size: 14px; font-family: inherit;
+    color: #111; resize: none; outline: none;
+    transition: border-color .2s; line-height: 1.6;
+  }
+  textarea:focus { border-color: #6366f1; }
+  textarea::placeholder { color: #bbb; }
+
+  /* ── Button ── */
+  .btn-row { display: flex; gap: 8px; margin-top: .75rem; }
+  button {
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    padding: .55rem 1.1rem; border-radius: 8px; border: none;
+    cursor: pointer; transition: all .15s;
+  }
+  .btn-primary { background: #6366f1; color: #fff; }
+  .btn-primary:hover { background: #4f46e5; }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-secondary { background: #f5f5f5; color: #555; border: 1px solid #e5e5e5; }
+  .btn-secondary:hover { background: #ebebeb; }
+
+  /* ── Status ── */
+  .status {
+    display: none; align-items: center; gap: 8px;
+    font-size: 13px; color: #888; margin-top: .75rem;
+  }
+  .status.show { display: flex; }
+  .dot-loader { display: flex; gap: 3px; }
+  .dot-loader span {
+    width: 5px; height: 5px; border-radius: 50%; background: #6366f1;
+    animation: bounce .6s infinite alternate;
+  }
+  .dot-loader span:nth-child(2) { animation-delay: .15s; }
+  .dot-loader span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { to { transform: translateY(-4px); opacity: .4; } }
+
+  /* ── Result ── */
+  .result { display: none; margin-top: 1rem; }
+  .result.show { display: block; }
+
+  .category-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 600;
+    padding: 4px 12px; border-radius: 20px; margin-bottom: .75rem;
+  }
+  .badge-support { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+  .badge-sales   { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+  .badge-tech    { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+  .badge-default { background: #f5f5f5; color: #555;    border: 1px solid #e5e5e5; }
+
+  .response-text {
+    font-size: 14px; line-height: 1.7; color: #222;
+    background: #fafafa; border: 1px solid #e5e5e5;
+    border-radius: 8px; padding: .85rem 1rem;
+    white-space: pre-wrap;
+  }
+
+  /* ── How it works ── */
+  .steps { display: flex; flex-direction: column; gap: .6rem; }
+  .step { display: flex; gap: 10px; align-items: flex-start; }
+  .step-n {
+    min-width: 20px; height: 20px; border-radius: 50%;
+    background: #eef2ff; color: #4338ca;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .step p { font-size: 13px; color: #555; line-height: 1.6; }
+  .step p strong { color: #111; font-weight: 500; }
+
+  /* ── History ── */
+  .hist-item {
+    padding: .7rem 0; border-bottom: 1px solid #f0f0f0; cursor: pointer;
+  }
+  .hist-item:last-child { border-bottom: none; }
+  .hist-item:hover .hist-msg { color: #6366f1; }
+  .hist-msg { font-size: 13px; color: #333; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-meta { font-size: 11px; color: #aaa; }
+  .empty { text-align: center; padding: 1.5rem; font-size: 13px; color: #bbb; }
+
+  /* ── Error ── */
+  .error-box {
+    display: none; margin-top: .75rem;
+    background: #fef2f2; border: 1px solid #fecaca;
+    border-radius: 8px; padding: .75rem 1rem;
+    font-size: 13px; color: #dc2626;
+  }
+  .error-box.show { display: block; }
+
+  /* ── Footer ── */
+  .footer { text-align: center; font-size: 11px; color: #bbb; margin-top: .75rem; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="top-badge">🔗 LangChain · Router Chain · Gemini 2.5 Flash Lite</div>
+    <h1>Intelligent Message Router</h1>
+    <p> <code>RunnableBranch</code> — classifies any business message and routes it to the right AI agent automatically.</p>
+  </div>
+
+  <!-- Flow diagram -->
+  <div class="flow">
+    <div class="flow-node">Your Message</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node accent">Router LLM</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node accent">RunnableBranch</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-branches">
+      <div class="flow-branch branch-support">🎧 Support</div>
+      <div class="flow-branch branch-sales">💼 Sales</div>
+      <div class="flow-branch branch-tech">⚙️ Technical</div>
+    </div>
+  </div>
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="label">Try a message</div>
+    <div class="presets">
+      <div class="chip" onclick="fill('My order arrived late and one item was missing.')">📦 Late order</div>
+      <div class="chip" onclick="fill('Can you share your enterprise pricing plans?')">💰 Pricing</div>
+      <div class="chip" onclick="fill('Getting a 401 authentication error on your API.')">🔧 API error</div>
+      <div class="chip" onclick="fill('I want to cancel my subscription and get a refund.')">🔄 Cancel</div>
+      <div class="chip" onclick="fill('What features does the premium plan include?')">⭐ Features</div>
+    </div>
+
+    <textarea id="msg" rows="3" placeholder="Type any customer message here..."></textarea>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="routeBtn" onclick="routeMsg()">Route Message</button>
+      <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+
+    <div class="status" id="status">
+      <div class="dot-loader"><span></span><span></span><span></span></div>
+      Routing through LangChain...
+    </div>
+
+    <div class="error-box" id="error"></div>
+
+    <div class="result" id="result">
+      <div class="category-badge" id="badge"></div>
+      <div class="response-text" id="response"></div>
+    </div>
+  </div>
+
+  <!-- Bottom row -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+
+    <div class="card">
+      <div class="label">How it works</div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-n">1</div>
+          <p><strong>Classify</strong> — Router LLM reads the message, returns Support / Sales / Technical.</p>
+        </div>
+        <div class="step">
+          <div class="step-n">2</div>
+          <p><strong>Branch</strong> — <code>RunnableBranch</code> picks the matching chain.</p>
+        </div>
+        <div class="step">
+          <div class="step-n">3</div>
+          <p><strong>Respond</strong> — Specialized agent generates a contextual reply.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">Recent</div>
+      <div id="history"><div class="empty">No messages yet</div></div>
+    </div>
+
+  </div>
+
+  <div class="footer">Gemini 2.5 Flash Lite · LangChain RunnableBranch · Free Tier</div>
+
+</div>
+
+<script>
+let hist = [];
+
+function fill(text) {
+  document.getElementById('msg').value = text;
+  document.getElementById('msg').focus();
+}
+
+function clearAll() {
+  document.getElementById('msg').value = '';
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('error').classList.remove('show');
+  document.getElementById('status').classList.remove('show');
+}
+
+function badgeClass(cat) {
+  const c = cat.toLowerCase();
+  if (c.includes('support')) return 'badge-support';
+  if (c.includes('sales'))   return 'badge-sales';
+  if (c.includes('tech'))    return 'badge-tech';
+  return 'badge-default';
+}
+
+function badgeIcon(cat) {
+  const c = cat.toLowerCase();
+  if (c.includes('support')) return '🎧';
+  if (c.includes('sales'))   return '💼';
+  if (c.includes('tech'))    return '⚙️';
+  return '💬';
+}
+
+async function routeMsg() {
+  const msg = document.getElementById('msg').value.trim();
+  if (!msg) return;
+
+  const btn = document.getElementById('routeBtn');
+  btn.disabled = true;
+  document.getElementById('status').classList.add('show');
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('error').classList.remove('show');
+
+  try {
+    const res = await fetch('/route', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg }),
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      document.getElementById('error').textContent = '❌ ' + data.error;
+      document.getElementById('error').classList.add('show');
+    } else {
+      const badge = document.getElementById('badge');
+      badge.className = 'category-badge ' + badgeClass(data.category);
+      badge.textContent = badgeIcon(data.category) + '  Routed to ' + data.category;
+      document.getElementById('response').textContent = data.response;
+      document.getElementById('result').classList.add('show');
+      hist.unshift({ msg, category: data.category });
+      renderHistory();
+    }
+  } catch (e) {
+    document.getElementById('error').textContent = '❌ Could not reach server. Is app.py running?';
+    document.getElementById('error').classList.add('show');
+  }
+
+  document.getElementById('status').classList.remove('show');
+  btn.disabled = false;
+}
+
+function renderHistory() {
+  const el = document.getElementById('history');
+  if (hist.length === 0) { el.innerHTML = '<div class="empty">No messages yet</div>'; return; }
+  el.innerHTML = hist.slice(0, 4).map(h => `
+    <div class="hist-item" onclick="fill('${h.msg.replace(/'/g,"\\'")}')">
+      <div class="hist-msg">${h.msg}</div>
+      <div class="hist-meta">${badgeIcon(h.category)} ${h.category}</div>
+    </div>
+  `).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('msg').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.metaKey) routeMsg();
+  });
+});
+</script>
+
+
+</body>
+</html>
